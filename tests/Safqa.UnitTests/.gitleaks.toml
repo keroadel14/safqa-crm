@@ -1,0 +1,7 @@
+# Fake values used only by unit tests are not secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "obviously fake unit-test values"
+regexes = ['''unit-test-[A-Za-z0-9-]+''']

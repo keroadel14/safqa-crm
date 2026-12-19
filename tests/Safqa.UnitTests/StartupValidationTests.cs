@@ -26,7 +26,7 @@ public class StartupValidationTests
 
     [Fact]
     public void Random_long_key_is_accepted_in_production() =>
-        FluentActions.Invoking(() => StartupValidation.ValidateJwt(Jwt("q8Zr3vN1xLw0TgY7uPbK5mCe2HdJ9sFaV4oRtXiA6nE="), false)).Should().NotThrow();
+        FluentActions.Invoking(() => StartupValidation.ValidateJwt(Jwt("unit-test-signing-key-0123456789-abcdefghij"), false)).Should().NotThrow();
 
     [Theory]
     [InlineData("*")]
@@ -57,7 +57,7 @@ public class StartupValidationTests
 
     [Fact]
     public void Strong_database_password_is_accepted() =>
-        FluentActions.Invoking(() => StartupValidation.ValidateConnectionString("Host=h;Database=d;Username=u;Password=q8Zr3vN1xLw0TgY7uP", false)).Should().NotThrow();
+        FluentActions.Invoking(() => StartupValidation.ValidateConnectionString("Host=h;Database=d;Username=u;Password=unit-test-db-password-1", false)).Should().NotThrow();
 
     [Fact]
     public void File_email_provider_is_development_only()
