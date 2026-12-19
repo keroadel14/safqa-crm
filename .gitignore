@@ -1,0 +1,18 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+.vs/
+.vscode/
+
+# --- Secrets & local configuration: NEVER commit these ---
+.env
+.env.*
+!.env.example
+**/appsettings.*.local.json
+**/appsettings.Local.json
+**/secrets.json
+*.pfx
+*.key
+dev-outbox/
+**/keys/

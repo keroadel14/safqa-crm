@@ -1,0 +1,58 @@
+# Workflow 1 – database only (run API + web locally):   docker compose up -d db
+# Workflow 2 – full stack in containers:                docker compose --profile full up -d --build
+name: safqa
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: safqa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: safqa
+    ports: ["127.0.0.1:5432:5432"]      # local only
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U safqa -d safqa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [safqa-net]
+
+  api:
+    profiles: ["full"]
+    build: { context: ., dockerfile: src/Safqa.API/Dockerfile }
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      # Production by default. For a local DEMO set ASPNETCORE_ENVIRONMENT=Development and SEED_DEMO=true in .env
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Default: Host=db;Port=5432;Database=safqa;Username=safqa;Password=${POSTGRES_PASSWORD:-}
+      Jwt__Key: ${JWT_KEY:-}                       # REQUIRED: the API refuses to start without a strong random key
+      Seed__Demo: ${SEED_DEMO:-false}              # only honoured when ASPNETCORE_ENVIRONMENT=Development
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      Database__AllowEnsureCreated: ${DB_ALLOW_ENSURE_CREATED:-false}  # production default: migrations only
+      App__FrontendBaseUrl: http://localhost:3000
+      ForwardedHeaders__KnownNetworks__0: ${PROXY_NETWORK:-172.16.0.0/12}   # docker bridge range where the nginx container lives
+      Cors__Origins__0: http://localhost:3000
+      PublicCapture__AllowedOrigins__0: http://localhost:3000
+    volumes: [dpkeys:/var/lib/safqa/keys]
+    ports: ["5000:8080"]
+    networks: [safqa-net]
+
+  web:
+    profiles: ["full"]
+    build: { context: ./frontend }
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["3000:8080"]
+    networks: [safqa-net]
+
+volumes:
+  pgdata:
+  dpkeys:
+
+networks:
+  safqa-net:
+    driver: bridge
