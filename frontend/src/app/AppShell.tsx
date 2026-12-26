@@ -56,7 +56,7 @@ export function AppShell() {
     window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc);
   }, [bell, account]);
   const toggle = () => setCollapsed(c => { localStorage.setItem("sidebar", c ? "0" : "1"); return !c; });
-  const doLogout = () => { logout(); nav("/login"); };
+  const doLogout = async () => { await logout(); nav("/login", { replace: true }); };
   const iconBtn = "relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/80 bg-white/70 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 md:h-10 md:w-10";
   const label = cn("hidden", !collapsed && "lg:inline");
 
@@ -125,7 +125,7 @@ export function AppShell() {
                   <div className="fixed inset-0 z-40" onClick={() => setAccount(false)} aria-hidden />
                   <div className="absolute end-0 z-50 mt-2 w-60 rounded-2xl border border-slate-200 bg-card p-2 shadow-lg dark:border-white/10 dark:bg-card-dark">
                     <div className="px-3 py-2"><div className="truncate font-medium">{user?.fullName}</div><div className="truncate text-xs text-slate-500" dir="ltr">{user?.email}</div></div>
-                    <button onClick={doLogout} className="flex h-10 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-slate-100 dark:hover:bg-white/5"><LogOut size={16} aria-hidden />{t("logout")}</button>
+                    <button onClick={() => void doLogout()} className="flex h-10 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-slate-100 dark:hover:bg-white/5"><LogOut size={16} aria-hidden />{t("logout")}</button>
                   </div>
                 </>
               )}
@@ -164,7 +164,7 @@ export function AppShell() {
             <button onClick={() => setLang(lang === "ar" ? "en" : "ar")} className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/20 hover:bg-white/10"><Languages size={18} />{lang === "ar" ? "English" : "العربية"}</button>
             <button onClick={toggleTheme} className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/20 hover:bg-white/10">{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}{t("theme")}</button>
           </div>
-          <button onClick={() => { setMenu(false); doLogout(); }} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/20"><LogOut size={18} />{t("logout")}</button>
+          <button onClick={() => { setMenu(false); void doLogout(); }} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/20"><LogOut size={18} />{t("logout")}</button>
         </div>
       </Drawer>
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
