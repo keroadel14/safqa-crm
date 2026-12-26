@@ -28,7 +28,7 @@ Multi-tenant sales CRM for Arabic/English teams: lead capture with round-robin r
 - **Not built (shown disabled as "Soon"):** Contacts, Companies, Calendar and Reports pages — the entities exist, the screens/endpoints do not.
 
 ## Quick start (local development)
-Prerequisites: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), [Node 20+](https://nodejs.org), PostgreSQL 16 (Docker or a local install).
+Prerequisites: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), [Node 24](https://nodejs.org), PostgreSQL 16 (Docker or a local install).
 ```bash
 cp .env.example .env     # set POSTGRES_PASSWORD=safqa_dev for local development
 docker compose up -d db  # PostgreSQL 16 bound to 127.0.0.1  (or use your own server + ConnectionStrings__Default)
