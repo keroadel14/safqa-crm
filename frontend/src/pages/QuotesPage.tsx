@@ -9,7 +9,7 @@ import { api, problem } from "../lib/api";
 import { money } from "../lib/cn";
 interface Product { id: string; name: string; sku: string; unitPrice: number; vatRate: number }
 interface Line { productId?: string; description: string; quantity: number; unitPrice: number; discountPct: number; vatRate: number }
-interface QuoteRow { id: string; number: string; dealName: string; status: string; total: number; currency: string }
+interface QuoteRow { id: string; number: string; dealName: string; status: string; total: number; currency: string; rejectionReason?: string }
 const blank = (): Line => ({ description: "", quantity: 1, unitPrice: 0, discountPct: 0, vatRate: 15 });
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
@@ -17,7 +17,8 @@ export default function QuotesPage() {
   const { t, i18n } = useTranslation(); const qc = useQueryClient(); const lang = i18n.language;
   const { data: board, isError: boardErr, error: boardError, refetch: refetchBoard } = useQuery({ queryKey: ["board"], queryFn: async () => (await api.get<{ deals: { id: string; name: string; currency: string }[] }>("/deals/board")).data });
   const { data: products = [] } = useQuery({ queryKey: ["products"], queryFn: async () => (await api.get<Product[]>("/products")).data });
-  const { data: recent = [], isError: recentErr } = useQuery({ queryKey: ["quotes"], queryFn: async () => (await api.get<QuoteRow[]>("/quotes")).data });
+  const { data: recentPage, isError: recentErr } = useQuery({ queryKey: ["quotes", "recent"], queryFn: async () => (await api.get<{ items: QuoteRow[] }>("/quotes", { params: { pageSize: 15 } })).data });
+  const recent = recentPage?.items ?? [];
   const [dealId, setDealId] = useState(""); const [valid, setValid] = useState(new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10));
   const [terms, setTerms] = useState(""); const [lines, setLines] = useState<Line[]>([blank()]);
   const cur = board?.deals.find(d => d.id === dealId)?.currency ?? "SAR";
@@ -79,7 +80,7 @@ export default function QuotesPage() {
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
           {recent.map(q => (
             <li key={q.id}><button onClick={() => void download(q.id, q.number)} className="flex min-h-[44px] w-full items-center justify-between gap-2 py-2 text-start text-sm hover:text-primary">
-              <span><span className="font-mono" dir="ltr">{q.number}</span><span className="block text-xs text-slate-500">{q.dealName} · {tr(t, "qs", q.status)}</span></span><span className="tabular">{money(q.total, q.currency, lang)}</span></button></li>
+              <span><span className="font-mono" dir="ltr">{q.number}</span><span className="block text-xs text-slate-500">{q.dealName} · {tr(t, "qs", q.status)}{q.rejectionReason ? ` — ${q.rejectionReason}` : ""}</span></span><span className="tabular">{money(q.total, q.currency, lang)}</span></button></li>
           ))}
           {recentErr && <li className="py-3 text-sm text-red-600" role="alert">{t("loadFailed")}</li>}
           {!recentErr && recent.length === 0 && <li className="py-3 text-sm text-slate-500">{t("noData")}</li>}

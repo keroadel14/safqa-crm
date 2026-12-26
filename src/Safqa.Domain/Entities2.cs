@@ -27,6 +27,7 @@ public class Quote : OwnedEntity
     public DateOnly ValidUntil { get; set; }
     public string? Terms { get; set; }
     public Guid? ApprovedBy { get; set; } public DateTime? ApprovedAt { get; set; } public DateTime? SentAt { get; set; }
+    public Guid? RejectedBy { get; set; } public DateTime? RejectedAt { get; set; } public string? RejectionReason { get; set; }
     public List<QuoteLine> Lines { get; set; } = [];
 }
 

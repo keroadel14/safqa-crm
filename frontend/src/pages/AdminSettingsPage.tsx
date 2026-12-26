@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -10,12 +10,14 @@ import { api, problem } from "../lib/api";
 import { cn, fmtDateTime } from "../lib/cn";
 
 interface UserRow { id: string; email: string; fullName: string; role: string; teamId?: string; isActive: boolean; discountLimitPct: number }
-interface Team { id: string; name: string }
+interface Team { id: string; name: string; managerId?: string | null }
+interface Rule { id: string; source?: string | null; teamId?: string | null; strategy: string }
+const SOURCES = ["Website", "Referral", "Exhibition", "Social", "ColdCall", "Partner", "Other"];
 interface Stage { id: string; name: string; nameAr: string; position: number; kind: string; defaultProbability: number }
 interface Audit { id: number; entityType: string; action: string; at: string; oldValues?: string; newValues?: string }
-const TABS = ["users", "teams", "stages", "audit"] as const;
+const TABS = ["users", "teams", "routing", "stages", "audit"] as const;
 const Table = ({ head, children }: { head: string[]; children: ReactNode }) => (
-  <div className="card overflow-x-auto p-0"><table className="w-full min-w-[32rem] text-sm"><thead className="bg-[#EEF3F5] dark:bg-slate-900"><tr>{head.map(h => <th key={h} className="px-4 py-3 text-start font-medium">{h}</th>)}</tr></thead><tbody className="[&>tr]:border-t [&>tr]:border-slate-200 dark:[&>tr]:border-slate-800 [&_td]:px-4 [&_td]:py-3">{children}</tbody></table></div>
+  <div className="card overflow-x-auto p-0"><table className="w-full min-w-[32rem] text-sm"><thead className="bg-slate-50 text-slate-600 dark:bg-white/5 dark:text-slate-300"><tr>{head.map(h => <th key={h} className="px-4 py-3 text-start font-medium">{h}</th>)}</tr></thead><tbody className="[&>tr]:border-t [&>tr]:border-slate-200 dark:[&>tr]:border-slate-800 [&_td]:px-4 [&_td]:py-3">{children}</tbody></table></div>
 );
 
 function Users() {
@@ -50,15 +52,59 @@ function Users() {
 
 function Teams() {
   const { t } = useTranslation(); const qc = useQueryClient(); const [name, setName] = useState("");
+  const [edit, setEdit] = useState<Team | null>(null); const [en, setEn] = useState(""); const [em, setEm] = useState("");
   const { data = [], isError, error, refetch } = useQuery({ queryKey: ["a-teams"], queryFn: async () => (await api.get<Team[]>("/admin/teams")).data });
+  const users = useQuery({ queryKey: ["a-users"], queryFn: async () => (await api.get<UserRow[]>("/admin/users")).data });
   const inv = () => void qc.invalidateQueries({ queryKey: ["a-teams"] });
   const add = useMutation({ mutationFn: () => api.post("/admin/teams", { name, managerId: null }), onSuccess: () => { setName(""); inv(); }, onError: e => toast.error(problem(e)) });
   const del = useMutation({ mutationFn: (id: string) => api.delete(`/admin/teams/${id}`), onSuccess: inv, onError: e => toast.error(problem(e)) });
+  const save = useMutation({ mutationFn: () => api.put(`/admin/teams/${edit!.id}`, { name: en.trim(), managerId: em || null }), onSuccess: () => { toast.success(t("saved")); setEdit(null); inv(); }, onError: e => toast.error(problem(e)) });
+  const managers = (users.data ?? []).filter(u => u.isActive && u.role !== "Rep");
+  const mgrName = (id?: string | null) => users.data?.find(u => u.id === id)?.fullName ?? "—";
+  const open = (x: Team) => { setEdit(x); setEn(x.name); setEm(x.managerId ?? ""); };
   return (
     <div className="space-y-3">
       <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (name.trim()) add.mutate(); }}><input className="input" aria-label={t("name")} placeholder={t("name")} value={name} onChange={e => setName(e.target.value)} /><button className="btn-primary" disabled={add.isPending}>{t("add")}</button></form>
       {isError && <ErrorState error={error} onRetry={() => void refetch()} />}
-      <Table head={[t("name"), ""]}>{data.map(x => <tr key={x.id}><td>{x.name}</td><td className="text-end"><button className="btn-ghost" aria-label={t("remove")} disabled={del.isPending} onClick={() => { if (window.confirm(t("confirmDelete"))) del.mutate(x.id); }}>✕</button></td></tr>)}</Table>
+      <Table head={[t("name"), t("manager"), ""]}>{data.map(x => <tr key={x.id}><td className="px-4 py-3">{x.name}</td><td className="px-4 py-3">{mgrName(x.managerId)}</td><td className="px-4 py-2 text-end whitespace-nowrap">
+        <button className="btn-ghost px-3" aria-label={`${t("edit")} ${x.name}`} onClick={() => open(x)}><Pencil size={16} /></button>
+        <button className="btn-ghost px-3" aria-label={t("remove")} disabled={del.isPending} onClick={() => { if (window.confirm(t("confirmDelete"))) del.mutate(x.id); }}>✕</button></td></tr>)}</Table>
+      <Sheet open={!!edit} onClose={() => setEdit(null)} title={t("editTeam")}>
+        <form className="grid gap-3" onSubmit={e => { e.preventDefault(); if (en.trim() && !save.isPending) save.mutate(); }}>
+          <label className="block text-sm">{t("name")}<input className="input mt-1" required maxLength={80} value={en} onChange={e => setEn(e.target.value)} /></label>
+          <label className="block text-sm">{t("manager")}<select className="input mt-1" value={em} onChange={e => setEm(e.target.value)}><option value="">{t("noManager")}</option>{managers.map(u => <option key={u.id} value={u.id}>{u.fullName}</option>)}</select></label>
+          <button className="btn-primary" disabled={!en.trim() || save.isPending}>{t("save")}</button>
+        </form>
+      </Sheet>
+    </div>
+  );
+}
+
+/** Lead routing rules: the most specific rule wins (source+team > source > catch-all); round robin spreads leads over active reps. */
+function RoutingRules() {
+  const { t } = useTranslation(); const qc = useQueryClient();
+  const [open, setOpen] = useState(false); const [f, setF] = useState({ source: "", teamId: "", strategy: "RoundRobin" });
+  const rules = useQuery({ queryKey: ["a-rules"], queryFn: async () => (await api.get<Rule[]>("/admin/routing-rules")).data });
+  const teams = useQuery({ queryKey: ["a-teams"], queryFn: async () => (await api.get<Team[]>("/admin/teams")).data });
+  const inv = () => void qc.invalidateQueries({ queryKey: ["a-rules"] });
+  const add = useMutation({ mutationFn: () => api.post("/admin/routing-rules", { source: f.source || null, teamId: f.teamId || null, strategy: f.strategy }), onSuccess: () => { toast.success(t("created")); setOpen(false); inv(); }, onError: e => toast.error(problem(e)) });
+  const del = useMutation({ mutationFn: (id: string) => api.delete(`/admin/routing-rules/${id}`), onSuccess: inv, onError: e => toast.error(problem(e)) });
+  const teamName = (id?: string | null) => id ? teams.data?.find(x => x.id === id)?.name ?? "—" : t("anyTeam");
+  return (
+    <div className="space-y-3">
+      <button className="btn-primary" onClick={() => setOpen(true)}><Plus size={18} aria-hidden />{t("newRule")}</button>
+      {rules.isError && <ErrorState error={rules.error} onRetry={() => void rules.refetch()} />}
+      <Table head={[t("source"), t("team"), t("strategy"), ""]}>{(rules.data ?? []).map(r => <tr key={r.id}>
+        <td className="px-4 py-3">{r.source ? tr(t, "src", r.source) : t("anySource")}</td><td className="px-4 py-3">{teamName(r.teamId)}</td><td className="px-4 py-3">{tr(t, "strat", r.strategy)}</td>
+        <td className="px-4 py-2 text-end"><button className="btn-ghost px-3" aria-label={t("remove")} disabled={del.isPending} onClick={() => { if (window.confirm(t("confirmDelete"))) del.mutate(r.id); }}>✕</button></td></tr>)}</Table>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("newRule")}>
+        <form className="grid gap-3" onSubmit={e => { e.preventDefault(); if (!add.isPending) add.mutate(); }}>
+          <label className="block text-sm">{t("source")}<select className="input mt-1" value={f.source} onChange={e => setF({ ...f, source: e.target.value })}><option value="">{t("anySource")}</option>{SOURCES.map(s => <option key={s} value={s}>{tr(t, "src", s)}</option>)}</select></label>
+          <label className="block text-sm">{t("team")}<select className="input mt-1" value={f.teamId} onChange={e => setF({ ...f, teamId: e.target.value })}><option value="">{t("anyTeam")}</option>{(teams.data ?? []).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+          <label className="block text-sm">{t("strategy")}<select className="input mt-1" value={f.strategy} onChange={e => setF({ ...f, strategy: e.target.value })}>{["RoundRobin", "Manual"].map(s => <option key={s} value={s}>{tr(t, "strat", s)}</option>)}</select></label>
+          <button className="btn-primary" disabled={add.isPending}>{t("add")}</button>
+        </form>
+      </Sheet>
     </div>
   );
 }
@@ -118,7 +164,7 @@ export default function AdminSettingsPage() {
       <div role="tablist" className="-mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:px-0">
         {TABS.map(k => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("min-h-[44px] shrink-0 rounded-full border px-4 text-sm md:min-h-10", tab === k ? "border-primary bg-primary text-white" : "border-slate-300 dark:border-slate-700")}>{t(k)}</button>)}
       </div>
-      {tab === "users" && <Users />}{tab === "teams" && <Teams />}{tab === "stages" && <Stages />}{tab === "audit" && <AuditLog />}
+      {tab === "users" && <Users />}{tab === "teams" && <Teams />}{tab === "routing" && <RoutingRules />}{tab === "stages" && <Stages />}{tab === "audit" && <AuditLog />}
     </div>
   );
 }

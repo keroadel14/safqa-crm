@@ -67,6 +67,39 @@ public class SafqaDbContext(DbContextOptions<SafqaDbContext> o, Microsoft.AspNet
         b.Entity<Activity>().HasIndex(x => new { x.OwnerId, x.OccurredAt });
         b.Entity<RefreshToken>().HasIndex(x => x.TokenHash).IsUnique();
         b.Entity<ActivityLog>().HasIndex(x => new { x.EntityType, x.EntityId });
+
+        // ---- query-pattern indexes (dashboard, lists, exports) ----
+        b.Entity<Lead>(e => { e.HasIndex(x => new { x.OrganizationId, x.Status, x.CreatedAt }); e.HasIndex(x => new { x.OrganizationId, x.Source }); });
+        b.Entity<Deal>().HasIndex(x => new { x.OrganizationId, x.Status, x.ClosedAt });
+        b.Entity<Quote>().HasIndex(x => new { x.OrganizationId, x.Status, x.CreatedAt });
+        b.Entity<TaskItem>().HasIndex(x => new { x.OrganizationId, x.State, x.DueAt });
+        b.Entity<Activity>().HasIndex(x => new { x.OrganizationId, x.OccurredAt });
+
+        // ---- referential integrity (no cascading hard-deletes: the app soft-deletes; optional links are nulled) ----
+        b.Entity<Deal>(e =>
+        {
+            e.HasOne<PipelineStage>().WithMany().HasForeignKey(x => x.StageId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Contact>().WithMany().HasForeignKey(x => x.PrimaryContactId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<Contact>().HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<Quote>().HasOne<Deal>().WithMany().HasForeignKey(x => x.DealId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<QuoteLine>().HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<TaskItem>(e =>
+        {
+            e.HasOne<Deal>().WithMany().HasForeignKey(x => x.DealId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Lead>().WithMany().HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<Activity>(e =>
+        {
+            e.HasOne<Deal>().WithMany().HasForeignKey(x => x.DealId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Lead>().WithMany().HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<DealStageHistory>(e =>
+        {
+            e.HasOne<Deal>().WithMany().HasForeignKey(x => x.DealId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PipelineStage>().WithMany().HasForeignKey(x => x.ToStageId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
     public async Task<IRoutingScope> BeginRoutingScopeAsync(Guid orgId, CancellationToken ct = default)
     {

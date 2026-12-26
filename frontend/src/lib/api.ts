@@ -1,26 +1,39 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+
+/** Access token lives in memory only (never localStorage). The refresh token is an HttpOnly cookie the browser sends by itself. */
+let accessToken: string | null = null;
 export const tokens = {
-  get access() { return localStorage.getItem("access"); },
-  get refresh() { return localStorage.getItem("refresh"); },
-  set(a: string, r: string) { localStorage.setItem("access", a); localStorage.setItem("refresh", r); },
-  clear() { localStorage.removeItem("access"); localStorage.removeItem("refresh"); localStorage.removeItem("user"); },
+  get access() { return accessToken; },
+  set(a: string) { accessToken = a; },
+  clear() { accessToken = null; },
 };
-export const api = axios.create({ baseURL: "/api/v1" });
+export interface SessionUser { id: string; email: string; fullName: string; role: "Admin" | "Manager" | "Rep"; organizationId: string }
+export interface Session { token: string; user: SessionUser }
+
+/** Custom header required by the cookie-based endpoints (a cross-site form/image request cannot send it). */
+export const csrfHeaders = { "X-Requested-With": "orvex" };
+
+export const api = axios.create({ baseURL: "/api/v1", withCredentials: true });
 api.interceptors.request.use(c => { const t = tokens.access; if (t) c.headers.Authorization = `Bearer ${t}`; return c; });
 
-let refreshing: Promise<string> | null = null;
+let refreshing: Promise<Session | null> | null = null;
+/** Silent refresh using the cookie. ONE in-flight call is shared by everyone (app start, parallel 401s, React StrictMode),
+ *  so the rotating cookie is never presented twice. Resolves null when there is no valid session. */
+export function refreshSession(): Promise<Session | null> {
+  refreshing ??= axios.post<Session>("/api/v1/auth/refresh", null, { headers: csrfHeaders, withCredentials: true })
+    .then(r => { tokens.set(r.data.token); return r.data; })
+    .catch((): Session | null => null)
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+
 api.interceptors.response.use(r => r, async (err: AxiosError) => {
   const orig = err.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
-  if (err.response?.status === 401 && orig && !orig._retry && tokens.refresh && !orig.url?.includes("/auth/")) {
+  if (err.response?.status === 401 && orig && !orig._retry && !orig.url?.includes("/auth/")) {
     orig._retry = true;
-    try {
-      refreshing ??= axios.post("/api/v1/auth/refresh", { refreshToken: tokens.refresh })
-        .then(r => { tokens.set(r.data.token, r.data.refreshToken); return r.data.token as string; })
-        .finally(() => { refreshing = null; });
-      const t = await refreshing;
-      orig.headers.Authorization = `Bearer ${t}`;
-      return api(orig);
-    } catch { tokens.clear(); location.assign("/login"); }
+    const s = await refreshSession();
+    if (s) { orig.headers.Authorization = `Bearer ${s.token}`; return api(orig); }
+    tokens.clear(); location.assign("/login");
   }
   return Promise.reject(err);
 });

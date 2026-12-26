@@ -33,6 +33,9 @@ public class DashboardController(SafqaDbContext db, ICurrentUser me, IConfigurat
         return new DashboardDto(overdue, meetings, uncontacted, breached, stalled, all.Sum(x => x.Amount * x.Probability / 100m), all.Sum(x => x.Amount), cfg["Org:Currency"] ?? "SAR", forecast);
     }
 
+    [HttpGet("dashboard/overview")]
+    public Task<OverviewDto> Overview(CancellationToken ct) => OverviewQueries.BuildAsync(db, me, DateTime.UtcNow, cfg["Org:Currency"] ?? "SAR", ct);
+
     [HttpGet("search")]
     public async Task<List<SearchHit>> Search([FromQuery] string q, CancellationToken ct)
     {

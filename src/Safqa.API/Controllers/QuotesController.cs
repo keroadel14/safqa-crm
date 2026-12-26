@@ -9,10 +9,23 @@ namespace Safqa.API.Controllers;
 [ApiController, Route("api/v1/quotes"), Authorize]
 public class QuotesController(SafqaDbContext db, ICurrentUser me, QuotePdfService pdf, IConfiguration cfg) : ControllerBase
 {
+    /// Paged, optionally filtered by status. Reps see only their own quotes (ScopedTo); managers/admins see the organisation.
     [HttpGet]
-    public async Task<List<QuoteListDto>> List(CancellationToken ct) =>
-        await (from q in db.Quotes.ScopedTo(me) join d in db.Deals on q.DealId equals d.Id orderby q.CreatedAt descending
-               select new QuoteListDto(q.Id, q.Number, d.Name, q.Status, q.Total, q.Currency, q.CreatedAt)).Take(50).ToListAsync(ct);
+    public async Task<PagedResult<QuoteListDto>> List([FromQuery] QuoteQuery qy, CancellationToken ct)
+    {
+        var page = Math.Max(1, qy.Page); var size = Math.Clamp(qy.PageSize, 1, 100);
+        var quotes = db.Quotes.ScopedTo(me);
+        if (qy.Status is { } st) quotes = quotes.Where(x => x.Status == st);
+        var total = await quotes.CountAsync(ct);
+        var org = me.OrganizationId; var uid = me.UserId;
+        var rows = await (from x in quotes.OrderByDescending(x => x.CreatedAt).Skip((page - 1) * size).Take(size)
+                          join d in db.Deals.Where(d => d.OrganizationId == org) on x.DealId equals d.Id
+                          join p in db.Profiles.Where(p => p.OrganizationId == org) on x.OwnerId equals (Guid?)p.Id into pj
+                          from p in pj.DefaultIfEmpty()
+                          select new { x.Id, x.Number, DealName = d.Name, x.Status, x.Total, x.Currency, x.CreatedAt, Max = x.Lines.Max(l => (decimal?)l.DiscountPct), Owner = p == null ? null : p.FullName, x.OwnerId, x.RejectionReason }).ToListAsync(ct);
+        var items = rows.Select(r => new QuoteListDto(r.Id, r.Number, r.DealName, r.Status, r.Total, r.Currency, r.CreatedAt, r.Max ?? 0m, r.Owner, r.OwnerId == uid, r.RejectionReason)).ToList();
+        return new PagedResult<QuoteListDto>(items, total, page, size);
+    }
 
     [HttpPost]
     public async Task<ActionResult<QuoteResult>> Create(CreateQuoteRequest r, CancellationToken ct)
@@ -49,7 +62,7 @@ public class QuotesController(SafqaDbContext db, ICurrentUser me, QuotePdfServic
         return new QuoteResult(q.Id, q.Number, q.Status, q.Total, q.Currency, needs);
     }
 
-    [HttpPost("{id:guid}/approve"), Authorize(Roles = "Admin,Manager")]
+    [HttpPost("{id:guid}/approve"), Authorize(Policy = Policies.ManagerOrAdmin)]
     public async Task<QuoteResult> Approve(Guid id, CancellationToken ct)
     {
         var q = await db.Quotes.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && x.OrganizationId == me.OrganizationId, ct) ?? throw new NotFoundException("Quote not found");
@@ -67,13 +80,24 @@ public class QuotesController(SafqaDbContext db, ICurrentUser me, QuotePdfServic
         return new QuoteResult(q.Id, q.Number, q.Status, q.Total, q.Currency, false);
     }
 
+    [HttpPost("{id:guid}/reject"), Authorize(Policy = Policies.ManagerOrAdmin)]
+    public async Task<QuoteResult> Reject(Guid id, RejectQuoteRequest r, CancellationToken ct)
+    {
+        var q = await db.Quotes.FirstOrDefaultAsync(x => x.Id == id && x.OrganizationId == me.OrganizationId, ct) ?? throw new NotFoundException("Quote not found");
+        if (q.Status != QuoteStatus.PendingApproval) throw new ConflictException("INVALID_STATE", "Quote is not pending approval");
+        if (q.OwnerId == me.UserId && me.Role != UserRole.Admin) throw new DomainRuleException("FORBIDDEN", "You cannot decide on your own quote");
+        q.Status = QuoteStatus.Rejected; q.RejectedBy = me.UserId; q.RejectedAt = DateTime.UtcNow; q.RejectionReason = r.Reason.Trim();
+        await db.SaveChangesAsync(ct);
+        return new QuoteResult(q.Id, q.Number, q.Status, q.Total, q.Currency, false);
+    }
+
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> Pdf(Guid id, [FromQuery] string lang = "en", CancellationToken ct = default)
     {
         var q = await db.Quotes.ScopedTo(me).Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Quote not found");
         var deal = await db.Deals.FirstAsync(d => d.Id == q.DealId, ct);
         var company = deal.CompanyId is { } cid ? await db.Companies.Where(c => c.Id == cid).Select(c => c.Name).FirstOrDefaultAsync(ct) : null;
-        var bytes = pdf.Generate(q, deal.Name, company, cfg["Org:Name"] ?? "Safqa", lang);
+        var bytes = pdf.Generate(q, deal.Name, company, cfg["Org:Name"] ?? "ORVEX CRM", lang);
         return File(bytes, "application/pdf", $"{q.Number}.pdf");
     }
 }
@@ -81,17 +105,45 @@ public class QuotesController(SafqaDbContext db, ICurrentUser me, QuotePdfServic
 [ApiController, Route("api/v1/products"), Authorize]
 public class ProductsController(SafqaDbContext db, ICurrentUser me) : ControllerBase
 {
+    static ProductAdminDto ToAdmin(Product p) => new(p.Id, p.Name, p.Sku, p.UnitPrice, p.Currency, p.VatRate, p.IsActive);
+
+    /// Active catalogue for the quote builder (small, not paged).
     [HttpGet]
     public async Task<List<ProductDto>> List(CancellationToken ct) =>
         await db.Products.Where(p => p.OrganizationId == me.OrganizationId && p.IsActive).OrderBy(p => p.Name)
             .Select(p => new ProductDto(p.Id, p.Name, p.Sku, p.UnitPrice, p.Currency, p.VatRate)).ToListAsync(ct);
 
-    [HttpPost, Authorize(Roles = "Admin,Manager")]
+    /// Management view: paged, searchable, optionally including deactivated products.
+    [HttpGet("manage"), Authorize(Policy = Policies.ManagerOrAdmin)]
+    public async Task<PagedResult<ProductAdminDto>> Manage([FromQuery] ProductQuery q, CancellationToken ct)
+    {
+        var page = Math.Max(1, q.Page); var size = Math.Clamp(q.PageSize, 1, 100);
+        var products = db.Products.Where(p => p.OrganizationId == me.OrganizationId);
+        if (!q.IncludeInactive) products = products.Where(p => p.IsActive);
+        if (!string.IsNullOrWhiteSpace(q.Q)) { var like = $"%{q.Q.Trim()}%"; products = products.Where(p => EF.Functions.ILike(p.Name, like) || EF.Functions.ILike(p.Sku, like)); }
+        var total = await products.CountAsync(ct);
+        var items = await products.OrderBy(p => p.Name).Skip((page - 1) * size).Take(size).ToListAsync(ct);
+        return new PagedResult<ProductAdminDto>(items.Select(ToAdmin).ToList(), total, page, size);
+    }
+
+    [HttpPost, Authorize(Policy = Policies.ManagerOrAdmin)]
     public async Task<ProductDto> Create(ProductRequest r, CancellationToken ct)
     {
         if (await db.Products.AnyAsync(p => p.OrganizationId == me.OrganizationId && p.Sku == r.Sku, ct)) throw new ConflictException("DUPLICATE_SKU", "SKU already exists");
-        var p = new Product { OrganizationId = me.OrganizationId, Name = r.Name, Sku = r.Sku, UnitPrice = r.UnitPrice, Currency = r.Currency.ToUpperInvariant(), VatRate = r.VatRate };
+        var p = new Product { OrganizationId = me.OrganizationId, Name = r.Name.Trim(), Sku = r.Sku.Trim(), UnitPrice = r.UnitPrice, Currency = r.Currency.ToUpperInvariant(), VatRate = r.VatRate };
         db.Products.Add(p); await db.SaveChangesAsync(ct);
         return new ProductDto(p.Id, p.Name, p.Sku, p.UnitPrice, p.Currency, p.VatRate);
+    }
+
+    /// Existing quote lines keep their own price snapshot, so editing or deactivating a product never changes issued quotes.
+    [HttpPut("{id:guid}"), Authorize(Policy = Policies.ManagerOrAdmin)]
+    public async Task<ProductAdminDto> Update(Guid id, UpdateProductRequest r, CancellationToken ct)
+    {
+        var p = await db.Products.FirstOrDefaultAsync(x => x.Id == id && x.OrganizationId == me.OrganizationId, ct) ?? throw new NotFoundException("Product not found");
+        var sku = r.Sku.Trim();
+        if (await db.Products.AnyAsync(x => x.OrganizationId == me.OrganizationId && x.Sku == sku && x.Id != id, ct)) throw new ConflictException("DUPLICATE_SKU", "SKU already exists");
+        p.Name = r.Name.Trim(); p.Sku = sku; p.UnitPrice = r.UnitPrice; p.Currency = r.Currency.ToUpperInvariant(); p.VatRate = r.VatRate; p.IsActive = r.IsActive;
+        await db.SaveChangesAsync(ct);
+        return ToAdmin(p);
     }
 }

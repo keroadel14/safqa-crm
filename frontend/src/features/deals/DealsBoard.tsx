@@ -21,12 +21,12 @@ function Card({ deal, lang, stages, onMove, onOpen, overlay = false }: { deal: D
   return (
     <div ref={overlay ? undefined : setNodeRef} {...(overlay ? {} : { ...listeners, ...attributes })}
       onClick={() => onOpen?.(deal)}
-      className={cn("cursor-grab touch-manipulation rounded-lg border border-slate-200 bg-card p-3 shadow-sm dark:border-slate-700 dark:bg-card-dark", isDragging && "opacity-40", overlay && "rotate-1 shadow-lg")}>
+      className={cn("cursor-grab touch-manipulation rounded-xl border border-slate-200/70 bg-card p-3 shadow-card transition hover:-translate-y-0.5 dark:border-white/5 dark:bg-[#14253D] dark:shadow-none", isDragging && "opacity-40", overlay && "rotate-1 shadow-lg")}>
       <div className="font-mono text-xs text-slate-500" dir="ltr">{deal.number}</div>
       <div className="mt-1 text-[15px] font-medium">{deal.name}</div>
       {deal.companyName && <div className="text-xs text-slate-500">{deal.companyName}</div>}
       <div className="mt-2 flex items-center justify-between text-sm">
-        <span className="tabular font-semibold text-primary">{money(deal.amount, deal.currency, lang)}</span>
+        <span className="tabular font-semibold text-primary dark:text-brand">{money(deal.amount, deal.currency, lang)}</span>
         <span className="tabular text-slate-500">{deal.probability}%</span>
       </div>
       {onMove && !overlay && (
@@ -43,9 +43,9 @@ function Column({ stage, deals, lang, stages, onMove, onOpen }: { stage: Stage; 
   const sum = deals.reduce((s, d) => s + d.amount, 0);
   return (
     <section ref={setNodeRef} id={`col-${stage.id}`} aria-label={lang === "ar" ? stage.nameAr : stage.name}
-      className={cn("flex w-[85vw] shrink-0 snap-center flex-col rounded-xl bg-[#EEF3F5] p-2 dark:bg-slate-900 sm:w-[22rem] md:w-72 xl:w-80 2xl:w-auto 2xl:min-w-72 2xl:flex-1", isOver && "ring-2 ring-primary")}>
+      className={cn("flex w-[85vw] shrink-0 snap-center flex-col rounded-2xl bg-slate-100/80 p-2 dark:bg-[#0C1A2E] sm:w-[22rem] md:w-72 xl:w-80 2xl:w-auto 2xl:min-w-72 2xl:flex-1", isOver && "ring-2 ring-brand")}>
       <header className="flex items-center justify-between px-2 py-2">
-        <h3 className="text-sm font-semibold">{lang === "ar" ? stage.nameAr : stage.name} <span className="text-slate-500">({deals.length})</span></h3>
+        <h3 className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", stage.kind === "Won" ? "bg-emerald-500" : stage.kind === "Lost" ? "bg-rose-500" : "bg-brand")} />{lang === "ar" ? stage.nameAr : stage.name} <span className="font-normal text-slate-500">({deals.length})</span></h3>
         <span className="tabular text-xs text-slate-500">{money(sum, deals[0]?.currency ?? "SAR", lang)}</span>
       </header>
       <div className="flex min-h-24 flex-col gap-2">{deals.map(d => <Card key={d.id} deal={d} lang={lang} stages={stages} onMove={onMove} onOpen={onOpen} />)}</div>

@@ -258,6 +258,12 @@ namespace Safqa.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DealId");
+
+                    b.HasIndex("LeadId");
+
+                    b.HasIndex("OrganizationId", "OccurredAt");
+
                     b.HasIndex("OwnerId", "OccurredAt");
 
                     b.ToTable("Activities");
@@ -388,6 +394,8 @@ namespace Safqa.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
                     b.HasIndex("OrganizationId", "Email")
                         .IsUnique()
                         .HasFilter("\"Email\" IS NOT NULL AND \"DeletedAt\" IS NULL");
@@ -474,10 +482,16 @@ namespace Safqa.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("PrimaryContactId");
+
                     b.HasIndex("StageId");
 
                     b.HasIndex("OrganizationId", "Number")
                         .IsUnique();
+
+                    b.HasIndex("OrganizationId", "Status", "ClosedAt");
 
                     b.HasIndex("OwnerId", "Status", "ExpectedCloseDate");
 
@@ -609,7 +623,11 @@ namespace Safqa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Phone");
 
+                    b.HasIndex("OrganizationId", "Source");
+
                     b.HasIndex("OwnerId", "Status");
+
+                    b.HasIndex("OrganizationId", "Status", "CreatedAt");
 
                     b.ToTable("Leads");
                 });
@@ -792,6 +810,15 @@ namespace Safqa.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("OwnerId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RejectedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -825,6 +852,8 @@ namespace Safqa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrganizationId", "Number")
                         .IsUnique();
+
+                    b.HasIndex("OrganizationId", "Status", "CreatedAt");
 
                     b.ToTable("Quotes", t =>
                         {
@@ -881,6 +910,8 @@ namespace Safqa.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
 
                     b.HasIndex("QuoteId");
 
@@ -961,6 +992,12 @@ namespace Safqa.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DealId");
+
+                    b.HasIndex("LeadId");
+
+                    b.HasIndex("OrganizationId", "State", "DueAt");
 
                     b.HasIndex("OwnerId", "State", "DueAt");
 
@@ -1134,13 +1171,95 @@ namespace Safqa.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Safqa.Domain.Activity", b =>
+                {
+                    b.HasOne("Safqa.Domain.Deal", null)
+                        .WithMany()
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Safqa.Domain.Lead", null)
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Safqa.Domain.Contact", b =>
+                {
+                    b.HasOne("Safqa.Domain.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Safqa.Domain.Deal", b =>
+                {
+                    b.HasOne("Safqa.Domain.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Safqa.Domain.Contact", null)
+                        .WithMany()
+                        .HasForeignKey("PrimaryContactId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Safqa.Domain.PipelineStage", null)
+                        .WithMany()
+                        .HasForeignKey("StageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Safqa.Domain.DealStageHistory", b =>
+                {
+                    b.HasOne("Safqa.Domain.Deal", null)
+                        .WithMany()
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Safqa.Domain.PipelineStage", null)
+                        .WithMany()
+                        .HasForeignKey("ToStageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Safqa.Domain.Quote", b =>
+                {
+                    b.HasOne("Safqa.Domain.Deal", null)
+                        .WithMany()
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Safqa.Domain.QuoteLine", b =>
                 {
+                    b.HasOne("Safqa.Domain.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Safqa.Domain.Quote", null)
                         .WithMany("Lines")
                         .HasForeignKey("QuoteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Safqa.Domain.TaskItem", b =>
+                {
+                    b.HasOne("Safqa.Domain.Deal", null)
+                        .WithMany()
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Safqa.Domain.Lead", null)
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Safqa.Domain.Quote", b =>

@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FluentValidation;
 using MediatR;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -54,7 +55,8 @@ switch ((cfg["Email:Provider"] ?? "none").ToLowerInvariant())
     default: builder.Services.AddScoped<IEmailService, NullEmailService>(); break;
 }
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+var authBuilder = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme);
+authBuilder.AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
     o.TokenValidationParameters = new TokenValidationParameters
@@ -99,7 +101,40 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         }
     };
 });
-builder.Services.AddAuthorization();
+
+// ---- external sign-in (Google / GitHub): enabled only when Auth:<Provider>:ClientId/ClientSecret are configured ----
+ExternalProviders.Validate(cfg);
+authBuilder.AddCookie(ExternalProviders.CookieScheme, o =>
+{
+    o.Cookie.Name = "orvex.external";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.SecurePolicy = env.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    o.ExpireTimeSpan = TimeSpan.FromMinutes(10);
+});
+if (ExternalProviders.IsConfigured(cfg, "Google"))
+    authBuilder.AddGoogle("Google", o =>
+    {
+        o.ClientId = cfg["Auth:Google:ClientId"]!; o.ClientSecret = cfg["Auth:Google:ClientSecret"]!;
+        o.SignInScheme = ExternalProviders.CookieScheme;
+        o.CallbackPath = "/api/v1/auth/external/signin-google";
+        o.ClaimActions.MapJsonKey("email_verified", "verified_email");
+    });
+if (ExternalProviders.IsConfigured(cfg, "GitHub"))
+    authBuilder.AddGitHub("GitHub", o =>
+    {
+        o.ClientId = cfg["Auth:GitHub:ClientId"]!; o.ClientSecret = cfg["Auth:GitHub:ClientSecret"]!;
+        o.SignInScheme = ExternalProviders.CookieScheme;
+        o.CallbackPath = "/api/v1/auth/external/signin-github";
+        o.Scope.Add("user:email");
+        o.Events.OnCreatingTicket = ExternalProviders.GitHubVerifiedEmail;
+    });
+builder.Services.AddSingleton<ExternalLoginCodes>();
+builder.Services.AddAuthorization(o =>
+{
+    o.AddPolicy(Policies.AdminOnly, p => p.RequireRole("Admin"));
+    o.AddPolicy(Policies.ManagerOrAdmin, p => p.RequireRole("Admin", "Manager"));
+});
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
@@ -170,7 +205,7 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseReadinessCheck>("database", 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Safqa API", Version = "v1" });
+    c.SwaggerDoc("v1", new OpenApiInfo { Title = "ORVEX CRM API", Version = "v1" });
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -220,7 +255,7 @@ app.MapHub<NotificationsHub>("/hubs/notifications");
 if (string.IsNullOrWhiteSpace(keysPath) && !env.IsDevelopment())
     app.Logger.LogWarning("DataProtection:KeysPath is not set: password-reset links stop working after every restart/redeploy. Mount a persistent volume and set it.");
 
-app.MapGet("/", () => Results.Ok(new { name = "Safqa CRM API", status = "running" }));
+app.MapGet("/", () => Results.Ok(new { name = "ORVEX CRM API", status = "running" }));
 static Task WriteStatus(HttpContext c, HealthReport r)
 {
     c.Response.ContentType = "application/json";
@@ -232,3 +267,6 @@ app.MapHealthChecks("/health", live);                      // kept for existing 
 app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = c => c.Tags.Contains("ready"), ResponseWriter = WriteStatus });
 
 app.Run();
+
+/// Makes the entry point visible to WebApplicationFactory in the integration tests.
+public partial class Program { }

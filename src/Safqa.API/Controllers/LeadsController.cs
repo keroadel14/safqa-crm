@@ -88,7 +88,7 @@ public class LeadsController(SafqaDbContext db, ICurrentUser me, LeadRoutingServ
     }
 
     /// CSV export (managers/admins only – reps cannot bulk-export).
-    [HttpGet("export"), Authorize(Roles = "Admin,Manager")]
+    [HttpGet("export"), Authorize(Policy = Policies.ManagerOrAdmin)]
     public async Task<IActionResult> Export([FromQuery] LeadStatus? status, CancellationToken ct)
     {
         var q = db.Leads.ScopedTo(me).AsQueryable();

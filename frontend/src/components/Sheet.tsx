@@ -6,14 +6,18 @@ import { cn } from "../lib/cn";
 /** Modal on sm+, bottom sheet (drawer) on phones. */
 export function Sheet({ open, onClose, title, children, className }: { open: boolean; onClose(): void; title: string; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null); const { t } = useTranslation();
+  // `onClose` is usually an inline arrow (new identity on every render). Keep it in a ref so the effect below runs ONLY when the dialog
+  // opens/closes - otherwise every keystroke in a form re-ran it and pulled focus back to the dialog container.
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden";
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const h = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", h); ref.current?.focus();
     return () => { window.removeEventListener("keydown", h); document.body.style.overflow = prevOverflow; opener?.focus?.(); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={e => e.target === e.currentTarget && onClose()}>

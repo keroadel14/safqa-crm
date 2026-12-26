@@ -1,15 +1,17 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 
 /** Slide-over navigation drawer for phones. Opens from the inline-start edge (left in LTR, right in RTL). */
 export function Drawer({ open, onClose, title, children }: { open: boolean; onClose(): void; title: string; children: ReactNode }) {
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const h = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", h);
     const prev = document.body.style.overflow; document.body.style.overflow = "hidden";   // no background scroll while open
     return () => { window.removeEventListener("keydown", h); document.body.style.overflow = prev; };
-  }, [open, onClose]);
+  }, [open]);
   return (
     <div className={cn("fixed inset-0 z-50 md:hidden", !open && "pointer-events-none")} aria-hidden={!open}>
       <div onClick={onClose} className={cn("absolute inset-0 bg-black/50 transition-opacity duration-200", open ? "opacity-100" : "opacity-0")} />

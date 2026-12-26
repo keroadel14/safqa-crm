@@ -45,7 +45,7 @@ public class DealsController(SafqaDbContext db, ICurrentUser me, IMediator media
                       select new ActivityLogDto(a.Id, a.Action, a.Description, p!.FullName, a.Timestamp)).ToListAsync(ct);
     }
 
-    [HttpGet("export"), Authorize(Roles = "Admin,Manager")]
+    [HttpGet("export"), Authorize(Policy = Policies.ManagerOrAdmin)]
     public async Task<IActionResult> Export(CancellationToken ct)
     {
         var rows = await (from d in db.Deals.ScopedTo(me)

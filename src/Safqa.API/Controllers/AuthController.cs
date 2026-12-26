@@ -43,7 +43,8 @@ public class AuthController(
         }
         db.RefreshTokens.Add(rt);
         await db.SaveChangesAsync(ct);
-        return new AuthResponse(ts.CreateAccess(u, p), raw, new UserDto(u.Id, u.Email!, p.FullName, p.Role, p.OrganizationId));
+        RefreshCookie.Set(HttpContext, raw, rt.ExpiresAt);                 // HttpOnly cookie only; the body never carries the refresh token
+        return new AuthResponse(ts.CreateAccess(u, p), "", new UserDto(u.Id, u.Email!, p.FullName, p.Role, p.OrganizationId));
     }
 
     [HttpPost("login"), AllowAnonymous, EnableRateLimiting("auth")]
@@ -79,8 +80,8 @@ public class AuthController(
         {
             var token = await um.GeneratePasswordResetTokenAsync(u);
             var link = $"{baseUrl}/reset-password?email={Uri.EscapeDataString(u.Email!)}&token={Uri.EscapeDataString(token)}";
-            await email.SendAsync(u.Email!, "Reset your Safqa password",
-                $"A password reset was requested for your Safqa account.\n\nOpen this link to choose a new password (valid for a limited time, single use):\n{link}\n\nIf you did not request this, ignore this e-mail.", ct);
+            await email.SendAsync(u.Email!, "Reset your ORVEX CRM password",
+                $"A password reset was requested for your ORVEX CRM account.\n\nOpen this link to choose a new password (valid for a limited time, single use):\n{link}\n\nIf you did not request this, ignore this e-mail.", ct);
             log.LogInformation("Password reset e-mail dispatched for user {UserId}", u.Id);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -116,26 +117,44 @@ public class AuthController(
     }
 
     [HttpPost("refresh"), AllowAnonymous, EnableRateLimiting("auth")]
-    public async Task<IActionResult> Refresh(RefreshRequest r, CancellationToken ct)
+    public async Task<IActionResult> Refresh(CancellationToken ct)
     {
-        var hash = TokenService.Hash(r.RefreshToken);
+        if (!RefreshCookie.CsrfOk(Request)) return BadRequest(new ProblemDetails { Status = 400, Title = "CSRF_HEADER_REQUIRED", Detail = "Missing request header." });
+        var raw = RefreshCookie.Read(Request);
+        if (string.IsNullOrEmpty(raw)) return Bad();
+        var hash = TokenService.Hash(raw);
         var t = await db.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
-        if (t is null) return Bad();
-        if (t.RevokedAt is not null) { await RevokeAllRefreshTokens(t.UserId, ct); return Bad(); }   // reuse detection
-        if (t.ExpiresAt < DateTime.UtcNow) return Bad();
+        if (t is null) { RefreshCookie.Clear(HttpContext); return Bad(); }
+        if (t.RevokedAt is not null)
+        {
+            // Two tabs (or a retry) legitimately present the same cookie within moments of a rotation: answer 401 but do NOT
+            // burn the whole session family. A replay later than that window is treated as theft.
+            var benignRace = t.ReplacedByHash is not null && DateTime.UtcNow - t.RevokedAt.Value < TimeSpan.FromSeconds(10);
+            if (!benignRace) await RevokeAllRefreshTokens(t.UserId, ct);
+            RefreshCookie.Clear(HttpContext);
+            return Bad();
+        }
+        if (t.ExpiresAt < DateTime.UtcNow) { RefreshCookie.Clear(HttpContext); return Bad(); }
         var u = await um.FindByIdAsync(t.UserId.ToString());
         var p = await db.Profiles.FirstOrDefaultAsync(x => x.Id == t.UserId, ct);
-        if (u is null || p is null || !p.IsActive) return Bad();
+        if (u is null || p is null || !p.IsActive) { RefreshCookie.Clear(HttpContext); return Bad(); }
         var res = await Issue(u, p, ct, t);
-        return res is null ? Bad() : Ok(res);
+        if (res is null) { RefreshCookie.Clear(HttpContext); return Bad(); }
+        return Ok(res);
     }
 
     [HttpPost("logout"), AllowAnonymous, EnableRateLimiting("auth")]
-    public async Task<IActionResult> Logout(RefreshRequest r, CancellationToken ct)
+    public async Task<IActionResult> Logout(CancellationToken ct)
     {
-        var hash = TokenService.Hash(r.RefreshToken);
-        var t = await db.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == hash && x.RevokedAt == null, ct);
-        if (t is not null) { t.RevokedAt = DateTime.UtcNow; await db.SaveChangesAsync(ct); }
+        if (!RefreshCookie.CsrfOk(Request)) return BadRequest(new ProblemDetails { Status = 400, Title = "CSRF_HEADER_REQUIRED", Detail = "Missing request header." });
+        var raw = RefreshCookie.Read(Request);
+        if (!string.IsNullOrEmpty(raw))
+        {
+            var hash = TokenService.Hash(raw);
+            var t = await db.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == hash && x.RevokedAt == null, ct);
+            if (t is not null) { t.RevokedAt = DateTime.UtcNow; await db.SaveChangesAsync(ct); }
+        }
+        RefreshCookie.Clear(HttpContext);
         return NoContent();
     }
 

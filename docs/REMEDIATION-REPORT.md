@@ -1,3 +1,5 @@
+> **Superseded by [FINAL-REMEDIATION-REPORT.md](FINAL-REMEDIATION-REPORT.md)** — kept as the history of the first remediation round.
+
 # Safqa CRM — Remediation report (Phase 1 checkpoint)
 
 Branch: `fix/security-remediation`. **Status: NOT READY.** Phase 1 changes are implemented; Phases 2–5 are largely not started.

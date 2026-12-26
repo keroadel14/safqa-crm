@@ -4,7 +4,6 @@ using Safqa.Domain;
 namespace Safqa.API;
 
 public record LoginRequest(string Email, string Password);
-public record RefreshRequest(string RefreshToken);
 public record UserDto(Guid Id, string Email, string FullName, UserRole Role, Guid OrganizationId);
 public record AuthResponse(string Token, string RefreshToken, UserDto User);
 public record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
@@ -24,7 +23,17 @@ public record MoveResult(Guid Id, int Version, Guid StageId, int Probability, De
 public record QuoteLineRequest(Guid? ProductId, string Description, decimal Quantity, decimal UnitPrice, decimal DiscountPct, decimal VatRate);
 public record CreateQuoteRequest(Guid DealId, DateOnly ValidUntil, string? Terms, List<QuoteLineRequest> Lines);
 public record QuoteResult(Guid Id, string Number, QuoteStatus Status, decimal Total, string Currency, bool NeedsApproval);
-public record QuoteListDto(Guid Id, string Number, string DealName, QuoteStatus Status, decimal Total, string Currency, DateTime CreatedAt);
+public record QuoteListDto(Guid Id, string Number, string DealName, QuoteStatus Status, decimal Total, string Currency, DateTime CreatedAt, decimal MaxDiscountPct, string? OwnerName, bool IsMine, string? RejectionReason);
+public class QuoteQuery { public int Page { get; set; } = 1; public int PageSize { get; set; } = 25; public QuoteStatus? Status { get; set; } }
+public record RejectQuoteRequest(string Reason);
+public class RejectQuoteValidator : AbstractValidator<RejectQuoteRequest> { public RejectQuoteValidator() { RuleFor(x => x.Reason).NotEmpty().MaximumLength(500); } }
+public record ProductAdminDto(Guid Id, string Name, string Sku, decimal UnitPrice, string Currency, decimal VatRate, bool IsActive);
+public class ProductQuery { public int Page { get; set; } = 1; public int PageSize { get; set; } = 25; public string? Q { get; set; } public bool IncludeInactive { get; set; } }
+public record UpdateProductRequest(string Name, string Sku, decimal UnitPrice, string Currency, decimal VatRate, bool IsActive);
+public class UpdateProductValidator : AbstractValidator<UpdateProductRequest>
+{
+    public UpdateProductValidator() { RuleFor(x => x.Name).NotEmpty().MaximumLength(200); RuleFor(x => x.Sku).NotEmpty().MaximumLength(64); RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0); RuleFor(x => x.Currency).Length(3); RuleFor(x => x.VatRate).InclusiveBetween(0, 100); }
+}
 public record ProductDto(Guid Id, string Name, string Sku, decimal UnitPrice, string Currency, decimal VatRate);
 public record ProductRequest(string Name, string Sku, decimal UnitPrice, string Currency, decimal VatRate);
 
@@ -122,4 +131,30 @@ public class ResetPasswordValidator : AbstractValidator<ResetPasswordRequest>
 {
     public ResetPasswordValidator() { RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256); RuleFor(x => x.Token).NotEmpty().MaximumLength(2048); RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(8).MaximumLength(128); }
 }
-public class RefreshRequestValidator : AbstractValidator<RefreshRequest> { public RefreshRequestValidator() { RuleFor(x => x.RefreshToken).NotEmpty().MaximumLength(512); } }
+
+// ---- dashboard overview (KPIs with period-over-period change, lead sources) ----
+/// Total = all-time; Current/Previous = last 30 days vs the 30 days before; ChangePct = % change (percentage POINTS for rates), null when there is nothing to compare; Trend = last 6 calendar months.
+public record Metric(decimal Total, decimal Current, decimal Previous, decimal? ChangePct, List<decimal> Trend);
+public record SourceSlice(LeadSource Source, int Count);
+public record OverviewDto(Metric Leads, Metric Deals, Metric Revenue, Metric Conversion, List<SourceSlice> LeadSources, string Currency);
+
+// ---- tasks & activities ----
+public class TaskQuery { public int Page { get; set; } = 1; public int PageSize { get; set; } = 25; public TaskState? State { get; set; } }
+public record TaskDto(Guid Id, string Title, DateTime DueAt, TaskState State, bool Overdue, Guid? DealId, string? DealName, Guid? LeadId, string? LeadName);
+public record CreateTaskRequest(string Title, DateTime DueAt, Guid? DealId, Guid? LeadId);
+public record SetTaskStateRequest(TaskState State);
+public class ActivityQuery { public int Page { get; set; } = 1; public int PageSize { get; set; } = 25; public ActivityType? Type { get; set; } }
+public record ActivityDto(Guid Id, ActivityType Type, string Subject, DateTime OccurredAt, Guid? DealId, string? DealName, Guid? LeadId, string? LeadName);
+public record CreateActivityRequest(ActivityType Type, string Subject, DateTime? OccurredAt, Guid? DealId, Guid? LeadId);
+public record ExchangeCodeRequest(string Code);
+
+public class CreateTaskValidator : AbstractValidator<CreateTaskRequest>
+{
+    public CreateTaskValidator() { RuleFor(x => x.Title).NotEmpty().MaximumLength(200); RuleFor(x => x.DueAt).NotEmpty(); }
+}
+public class SetTaskStateValidator : AbstractValidator<SetTaskStateRequest> { public SetTaskStateValidator() { RuleFor(x => x.State).IsInEnum(); } }
+public class CreateActivityValidator : AbstractValidator<CreateActivityRequest>
+{
+    public CreateActivityValidator() { RuleFor(x => x.Type).IsInEnum(); RuleFor(x => x.Subject).NotEmpty().MaximumLength(300); }
+}
+public class ExchangeCodeValidator : AbstractValidator<ExchangeCodeRequest> { public ExchangeCodeValidator() { RuleFor(x => x.Code).NotEmpty().MaximumLength(128); } }

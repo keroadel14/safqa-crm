@@ -7,7 +7,7 @@ using Safqa.Domain;
 using Safqa.Infrastructure;
 namespace Safqa.API.Controllers;
 
-[ApiController, Route("api/v1/admin"), Authorize(Roles = "Admin")]
+[ApiController, Route("api/v1/admin"), Authorize(Policy = Policies.AdminOnly)]
 public class AdminController(SafqaDbContext db, ICurrentUser me, UserManager<IdentityUser<Guid>> um) : ControllerBase
 {
     // ---------- Users ----------

@@ -1,7 +1,15 @@
 import i18n, { type TFunction } from "i18next";
 import { initReactI18next } from "react-i18next";
 const en = {
-  appName: "Safqa", dashboard: "Dashboard", leads: "Leads", deals: "Deals", quotes: "Quotes", settings: "Settings",
+  appName: "ORVEX CRM",
+  contacts: "Contacts", companies: "Companies", activities: "Activities", tasks: "Tasks", calendar: "Calendar", reports: "Reports", soon: "Soon",
+  all: "All", greetMorning: "Good morning", greetAfternoon: "Good afternoon", greetEvening: "Good evening", dashSubtitle: "Here's what's happening with your business today.",
+  openPipeline: "Open pipeline", weightedForecast: "Weighted forecast", wonRevenue: "Won revenue", winRate: "Win rate", dealsWonLost: "{{won}} won · {{lost}} lost",
+  revenueForecast: "Revenue forecast", weightedLegend: "Weighted", totalLegend: "Total pipeline", dealsByStage: "Deals by stage",
+  needsAttention: "Needs attention", noForecast: "No deals with an expected close date in the next 6 months.", noDealsYet: "No deals yet",
+  welcomeBack: "Welcome back", signInSubtitle: "Sign in to your ORVEX account", tagline: "Turn leads into lasting partnerships",
+  showPassword: "Show password", hidePassword: "Hide password", account: "Account",
+  dashboard: "Dashboard", leads: "Leads", deals: "Deals", quotes: "Quotes", settings: "Settings",
   board: "Deals", won: "Won", lost: "Lost", total: "Total", conflict: "This deal was changed by someone else. Reloaded.",
   lostReason: "Reason for loss", confirm: "Confirm", cancel: "Cancel", save: "Save", loading: "Loading…", search: "Search…",
   logout: "Sign out", newLead: "New lead", convert: "Convert", moveTo: "Move to stage", quickActions: "Quick actions",
@@ -25,9 +33,19 @@ const en = {
   forgotPassword: "Forgot password?", resetPassword: "Reset password", sendResetLink: "Send reset link", backToLogin: "Back to sign in",
   resetLinkSent: "If an account with that e-mail exists, a reset link has been sent.", newPassword: "New password", confirmPassword: "Confirm password",
   passwordsDoNotMatch: "Passwords do not match", resetSuccess: "Password changed. You can now sign in.", resetLinkInvalid: "This reset link is invalid or incomplete.",
+  signingIn: "Signing you in…", orContinueWith: "or continue with", continueGoogle: "Continue with Google", continueGitHub: "Continue with GitHub", extErr_external_failed: "Sign-in with the provider failed. Please try again.", extErr_no_account: "No active account matches this identity. Ask your administrator to create one with the same e-mail.", extErr_account_disabled: "This account is disabled.", totalLeads: "Total leads", totalDeals: "Total deals", revenue: "Revenue", conversionRate: "Conversion rate", vsPrev: "vs previous 30 days", leadSources: "Lead sources", recentActivities: "Recent activities", upcomingTasks: "Upcoming tasks", noRecentActivity: "No activities logged yet", noUpcomingTasks: "No open tasks", viewAll: "View all", newTask: "New task", taskTitle: "Task title", dueAt: "Due", markDone: "Mark as done", reopen: "Reopen", cancelTask: "Cancel task", noTasks: "No tasks here", overdueLabel: "Overdue", ts_Open: "Open", ts_Done: "Done", ts_Cancelled: "Cancelled", linkDeal: "Related deal", linkLead: "Related lead", noneOption: "None", logActivity: "Log activity", activityType: "Type", subject: "Subject", occurredAt: "Date & time", noActivities: "No activities yet", at_Call: "Call", at_Meeting: "Meeting", at_Email: "E-mail", at_WhatsApp: "WhatsApp", at_Note: "Note", products: "Products", newProduct: "New product", editProduct: "Edit product", sku: "SKU", unitPrice: "Unit price", currency: "Currency", inactive: "Inactive", showInactive: "Show inactive", searchProducts: "Search name or SKU", approvals: "Approvals", approve: "Approve", reject: "Reject", rejectReason: "Reason for rejection", confirmReject: "Confirm rejection", noPending: "No quotes waiting for approval", maxDiscount: "Max discount", requestedBy: "Requested by", ownQuoteNote: "You cannot decide on your own quote", approvedMsg: "Quote approved", rejectedMsg: "Quote rejected", routing: "Routing rules", newRule: "New rule", strategy: "Strategy", anySource: "Any source (fallback)", anyTeam: "All teams", strat_RoundRobin: "Round robin", strat_Manual: "Manual", team: "Team", manager: "Manager", editTeam: "Edit team", noManager: "No manager", edit: "Edit",
+  prevPage: "Previous page", nextPage: "Next page", pageOf: "Page {{page}} of {{pages}}",
 };
 const ar: typeof en = {
-  appName: "صفقة", dashboard: "لوحة التحكم", leads: "العملاء المحتملون", deals: "الصفقات", quotes: "عروض الأسعار", settings: "الإعدادات",
+  appName: "ORVEX CRM",
+  contacts: "جهات الاتصال", companies: "الشركات", activities: "الأنشطة", tasks: "المهام", calendar: "التقويم", reports: "التقارير", soon: "قريباً",
+  all: "الكل", greetMorning: "صباح الخير", greetAfternoon: "مساء الخير", greetEvening: "مساء الخير", dashSubtitle: "إليك ما يحدث في عملك اليوم.",
+  openPipeline: "المسار المفتوح", weightedForecast: "التوقع المرجّح", wonRevenue: "الإيرادات المحققة", winRate: "نسبة الفوز", dealsWonLost: "{{won}} رابحة · {{lost}} خاسرة",
+  revenueForecast: "توقعات الإيرادات", weightedLegend: "مرجّح", totalLegend: "إجمالي المسار", dealsByStage: "الصفقات حسب المرحلة",
+  needsAttention: "تحتاج إلى انتباه", noForecast: "لا توجد صفقات بتاريخ إغلاق متوقع خلال 6 أشهر قادمة.", noDealsYet: "لا توجد صفقات بعد",
+  welcomeBack: "مرحباً بعودتك", signInSubtitle: "سجّل الدخول إلى حسابك في ORVEX", tagline: "حوّل العملاء المحتملين إلى شراكات دائمة",
+  showPassword: "إظهار كلمة المرور", hidePassword: "إخفاء كلمة المرور", account: "الحساب",
+  dashboard: "لوحة التحكم", leads: "العملاء المحتملون", deals: "الصفقات", quotes: "عروض الأسعار", settings: "الإعدادات",
   board: "الصفقات", won: "رابحة", lost: "خاسرة", total: "الإجمالي", conflict: "تم تعديل هذه الصفقة من مستخدم آخر. تمت إعادة التحميل.",
   lostReason: "سبب الخسارة", confirm: "تأكيد", cancel: "إلغاء", save: "حفظ", loading: "جارٍ التحميل…", search: "بحث…",
   logout: "تسجيل الخروج", newLead: "عميل محتمل جديد", convert: "تحويل", moveTo: "نقل إلى مرحلة", quickActions: "إجراءات سريعة",
@@ -51,6 +69,8 @@ const ar: typeof en = {
   forgotPassword: "نسيت كلمة المرور؟", resetPassword: "استعادة كلمة المرور", sendResetLink: "إرسال رابط الاستعادة", backToLogin: "العودة لتسجيل الدخول",
   resetLinkSent: "إذا كان هناك حساب بهذا البريد فقد تم إرسال رابط الاستعادة.", newPassword: "كلمة المرور الجديدة", confirmPassword: "تأكيد كلمة المرور",
   passwordsDoNotMatch: "كلمتا المرور غير متطابقتين", resetSuccess: "تم تغيير كلمة المرور. يمكنك الآن تسجيل الدخول.", resetLinkInvalid: "رابط الاستعادة غير صالح أو ناقص.",
+  signingIn: "جارٍ تسجيل دخولك…", orContinueWith: "أو تابع باستخدام", continueGoogle: "المتابعة باستخدام Google", continueGitHub: "المتابعة باستخدام GitHub", extErr_external_failed: "فشل تسجيل الدخول عبر المزوّد. حاول مرة أخرى.", extErr_no_account: "لا يوجد حساب نشط مطابق لهذه الهوية. اطلب من المسؤول إنشاء حساب بنفس البريد.", extErr_account_disabled: "هذا الحساب معطّل.", totalLeads: "إجمالي العملاء المحتملين", totalDeals: "إجمالي الصفقات", revenue: "الإيرادات", conversionRate: "معدل التحويل", vsPrev: "مقارنة بآخر 30 يوماً", leadSources: "مصادر العملاء", recentActivities: "آخر الأنشطة", upcomingTasks: "المهام القادمة", noRecentActivity: "لا توجد أنشطة بعد", noUpcomingTasks: "لا توجد مهام مفتوحة", viewAll: "عرض الكل", newTask: "مهمة جديدة", taskTitle: "عنوان المهمة", dueAt: "الاستحقاق", markDone: "تحديد كمنجزة", reopen: "إعادة فتح", cancelTask: "إلغاء المهمة", noTasks: "لا توجد مهام", overdueLabel: "متأخرة", ts_Open: "مفتوحة", ts_Done: "منجزة", ts_Cancelled: "ملغاة", linkDeal: "الصفقة المرتبطة", linkLead: "العميل المرتبط", noneOption: "بدون", logActivity: "تسجيل نشاط", activityType: "النوع", subject: "الموضوع", occurredAt: "التاريخ والوقت", noActivities: "لا توجد أنشطة", at_Call: "مكالمة", at_Meeting: "اجتماع", at_Email: "بريد إلكتروني", at_WhatsApp: "واتساب", at_Note: "ملاحظة", products: "المنتجات", newProduct: "منتج جديد", editProduct: "تعديل المنتج", sku: "رمز المنتج", unitPrice: "سعر الوحدة", currency: "العملة", inactive: "غير نشط", showInactive: "عرض غير النشطة", searchProducts: "ابحث بالاسم أو الرمز", approvals: "الموافقات", approve: "موافقة", reject: "رفض", rejectReason: "سبب الرفض", confirmReject: "تأكيد الرفض", noPending: "لا توجد عروض بانتظار الموافقة", maxDiscount: "أعلى خصم", requestedBy: "طلب بواسطة", ownQuoteNote: "لا يمكنك البت في عرضك الخاص", approvedMsg: "تمت الموافقة على العرض", rejectedMsg: "تم رفض العرض", routing: "قواعد التوزيع", newRule: "قاعدة جديدة", strategy: "الاستراتيجية", anySource: "أي مصدر (احتياطي)", anyTeam: "كل الفرق", strat_RoundRobin: "توزيع دوري", strat_Manual: "يدوي", team: "الفريق", manager: "المدير", editTeam: "تعديل الفريق", noManager: "بدون مدير", edit: "تعديل",
+  prevPage: "الصفحة السابقة", nextPage: "الصفحة التالية", pageOf: "صفحة {{page}} من {{pages}}",
 };
 void i18n.use(initReactI18next).init({ resources: { en: { translation: en }, ar: { translation: ar } }, lng: localStorage.getItem("lang") ?? "ar", fallbackLng: "en", interpolation: { escapeValue: false } });
 /** Translate a server enum value (e.g. tr(t, "st", "New")); falls back to the raw value. */

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -8,10 +8,22 @@ import { Sheet } from "../components/Sheet";
 import { tr } from "../i18n";
 import { api, downloadFile, problem } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { cn, initials } from "../lib/cn";
 interface Lead { id: string; firstName: string; lastName: string; companyName?: string; email?: string; phone?: string; source: string; status: string }
 interface Page { items: Lead[]; total: number; page: number; pageSize: number }
 const SOURCES = ["Website", "Referral", "Exhibition", "Social", "ColdCall", "Partner", "Other"];
 const STATUSES = ["New", "Contacted", "Qualified", "Unqualified", "Converted"];
+const PILL: Record<string, string> = {
+  New: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
+  Contacted: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+  Qualified: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  Unqualified: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
+  Converted: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
+};
+
+function Avatar({ l }: { l: { firstName: string; lastName: string } }) {
+  return <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#27BFCC] to-[#14315A] text-xs font-bold text-white">{initials(`${l.firstName} ${l.lastName}`)}</span>;
+}
 
 export default function LeadsPage() {
   const { t } = useTranslation(); const qc = useQueryClient(); const [sp, setSp] = useSearchParams();
@@ -19,6 +31,10 @@ export default function LeadsPage() {
   const { user } = useAuth(); const canExport = user?.role !== "Rep";
   const q = sp.get("q") ?? "";
   const { data, isError, error, refetch } = useQuery({ queryKey: ["leads", status, page, q], queryFn: async () => (await api.get<Page>("/leads", { params: { status: status || undefined, page, q: q || undefined } })).data });
+
+  // one tiny request per tab to show real counts (only `total` is used)
+  const counts = useQueries({ queries: ["", ...STATUSES].map(s => ({ queryKey: ["leads", "count", s, q], queryFn: async () => (await api.get<Page>("/leads", { params: { status: s || undefined, q: q || undefined } })).data.total })) });
+  const countOf = (s: string) => counts[["", ...STATUSES].indexOf(s)]?.data;
 
   const convert = useMutation({
     mutationFn: async (l: Lead) => {
@@ -41,8 +57,8 @@ export default function LeadsPage() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["leads"] }), onError: e => toast.error(problem(e)),
   });
   const [pendingUnq, setPendingUnq] = useState<Lead | null>(null); const [unqReason, setUnqReason] = useState("");
-  const statusSel = (l: Lead) => l.status === "Converted" ? <span>{tr(t, "st", l.status)}</span> : (
-    <select className="input w-auto py-1" aria-label={t("status")} value={l.status} onChange={e => {
+  const statusSel = (l: Lead) => l.status === "Converted" ? <span className={cn("pill", PILL.Converted)}>{tr(t, "st", l.status)}</span> : (
+    <select className={cn("pill min-h-0 cursor-pointer border-0 py-1.5 ps-3 pe-2 text-xs font-semibold", PILL[l.status])} aria-label={t("status")} value={l.status} onChange={e => {
       const s = e.target.value;
       if (s === "Unqualified") { setPendingUnq(l); return; }          // reason collected in an accessible dialog (no window.prompt)
       setLeadStatus.mutate({ id: l.id, status: s });
@@ -55,12 +71,19 @@ export default function LeadsPage() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="me-auto text-xl font-semibold md:text-2xl">{t("leads")}</h1>
-        <select className="input w-auto" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} aria-label={t("status")}>
-          <option value="">{t("status")}</option>{STATUSES.map(s => <option key={s} value={s}>{tr(t, "st", s)}</option>)}
-        </select>
         {q && <button className="btn-ghost" onClick={() => setSp({})}>{q} ✕</button>}
         {canExport && <button className="btn-ghost" onClick={() => void downloadFile("/leads/export", "leads.csv").catch(e => toast.error(problem(e)))}>{t("exportCsv")}</button>}
         <button className="btn-primary" onClick={() => setOpen(true)}>{t("newLead")}</button>
+      </div>
+
+      <div role="tablist" aria-label={t("status")} className="flex gap-2 overflow-x-auto pb-1">
+        {["", ...STATUSES].map(s => (
+          <button key={s || "all"} role="tab" aria-selected={status === s} onClick={() => { setStatus(s); setPage(1); }}
+            className={cn("inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm transition", status === s ? "bg-brand-soft font-semibold text-navy dark:bg-brand/20 dark:text-white" : "text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-white/5")}>
+            {s ? tr(t, "st", s) : t("all")}
+            <span className="tabular rounded-full bg-white/80 px-2 text-xs text-slate-600 dark:bg-white/10 dark:text-slate-300">{countOf(s) ?? "…"}</span>
+          </button>
+        ))}
       </div>
 
       {isError && <ErrorState error={error} onRetry={() => void refetch()} />}
@@ -69,8 +92,7 @@ export default function LeadsPage() {
       <ul className="space-y-2 md:hidden">
         {data?.items.map(l => (
           <li key={l.id} className="card">
-            <div className="font-medium">{l.firstName} {l.lastName}</div>
-            <div className="text-sm text-slate-500">{l.companyName}</div>
+            <div className="flex items-center gap-3"><Avatar l={l} /><div><div className="font-medium">{l.firstName} {l.lastName}</div><div className="text-sm text-slate-500">{l.companyName}</div></div></div>
             <div className="mt-1 flex items-center justify-between text-sm">{statusSel(l)}{l.phone && <a className="btn-ghost" href={`tel:${l.phone}`}>{l.phone}</a>}</div>
             {l.status === "Qualified" && <button className="btn-primary mt-2 w-full" disabled={convert.isPending} onClick={() => convert.mutate(l)}>{t("convert")}</button>}
           </li>
@@ -78,11 +100,11 @@ export default function LeadsPage() {
       </ul>
       <div className="card hidden overflow-x-auto p-0 md:block">
         <table className="w-full text-sm">
-          <thead className="bg-[#EEF3F5] text-start dark:bg-slate-900"><tr>{[t("name"), t("company"), t("email"), t("source"), t("status"), ""].map((h, i) => <th key={i} className="px-4 py-3 text-start font-medium">{h}</th>)}</tr></thead>
+          <thead className="bg-slate-50 text-start text-slate-600 dark:bg-white/5 dark:text-slate-300"><tr>{[t("name"), t("company"), t("email"), t("source"), t("status"), ""].map((h, i) => <th key={i} className="px-4 py-3 text-start font-medium">{h}</th>)}</tr></thead>
           <tbody>
             {data?.items.map(l => (
-              <tr key={l.id} className="border-t border-slate-200 dark:border-slate-800">
-                <td className="px-4 py-3">{l.firstName} {l.lastName}</td><td className="px-4 py-3">{l.companyName}</td>
+              <tr key={l.id} className="border-t border-slate-100 hover:bg-slate-50/70 dark:border-white/5 dark:hover:bg-white/[0.03]">
+                <td className="px-4 py-3"><div className="flex items-center gap-3"><Avatar l={l} /><span className="font-medium">{l.firstName} {l.lastName}</span></div></td><td className="px-4 py-3">{l.companyName}</td>
                 <td className="px-4 py-3" dir="ltr">{l.email}</td><td className="px-4 py-3">{tr(t, "src", l.source)}</td><td className="px-4 py-3">{statusSel(l)}</td>
                 <td className="px-4 py-3 text-end">{l.status === "Qualified" && <button className="btn-ghost" disabled={convert.isPending} onClick={() => convert.mutate(l)}>{t("convert")}</button>}</td>
               </tr>
