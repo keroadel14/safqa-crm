@@ -57,7 +57,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
 public class ApiIntegrationTests(ApiFactory f) : IClassFixture<ApiFactory>
 {
-    const string AdminEmail = "admin@safqa.com", AdminPassword = "Safqa@Admin2026!";   // public demo account, seeded because Seed:Demo=true
+    const string AdminEmail = "admin@orvex.test", AdminPassword = "Orvex@Admin2026!";   // public demo account, seeded because Seed:Demo=true
     static readonly Guid OrgB = Guid.Parse("00000000-0000-0000-0000-0000000000b2");
 
     HttpClient Client() => f.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });

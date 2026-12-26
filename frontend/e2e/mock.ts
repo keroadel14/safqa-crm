@@ -4,8 +4,8 @@ type Role = "Admin" | "Manager" | "Rep";
 export const PASSWORD = "Passw0rd!";
 const users: Record<Role, { id: string; email: string; fullName: string; role: Role; organizationId: string }> = {
   Admin: { id: "u-admin", email: "admin@orvex.test", fullName: "Kero Adel", role: "Admin", organizationId: "o1" },
-  Manager: { id: "u-mgr", email: "manager@orvex.test", fullName: "Sarah Ahmed", role: "Manager", organizationId: "o1" },
-  Rep: { id: "u-rep", email: "rep@orvex.test", fullName: "Omar Khaled", role: "Rep", organizationId: "o1" },
+  Manager: { id: "u-mgr", email: "manager@orvex.test", fullName: "Mariam Al-Saud", role: "Manager", organizationId: "o1" },
+  Rep: { id: "u-rep", email: "ahmed@orvex.test", fullName: "Ahmed Khalil", role: "Rep", organizationId: "o1" },
 };
 const paged = <T,>(items: T[]) => ({ items, total: items.length, page: 1, pageSize: 25 });
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -63,7 +63,7 @@ export async function mockBackend(page: Page, role: Role = "Admin") {
 
     if (key === "GET /admin/teams") return json(route, s.teams);
     if (m === "PUT" && p.startsWith("/admin/teams/")) { Object.assign(s.teams[0], { name: body.name, managerId: body.managerId }); return json(route, s.teams[0]); }
-    if (key === "GET /admin/users") return json(route, [{ id: "u-mgr", fullName: "Sarah Ahmed", email: "manager@orvex.test", role: "Manager", isActive: true, discountLimitPct: 20, teamId: null }]);
+    if (key === "GET /admin/users") return json(route, [{ id: "u-mgr", fullName: "Mariam Al-Saud", email: "manager@orvex.test", role: "Manager", isActive: true, discountLimitPct: 20, teamId: null }]);
     if (key === "GET /admin/routing-rules") return json(route, s.rules);
     if (key === "POST /admin/routing-rules") { s.rules.push({ id: `r${s.rules.length + 1}`, source: body.source, teamId: body.teamId, strategy: body.strategy }); return json(route, {}); }
     if (p.startsWith("/admin/")) return json(route, []);

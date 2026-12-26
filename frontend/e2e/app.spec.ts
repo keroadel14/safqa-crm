@@ -110,7 +110,7 @@ test.describe("workflows", () => {
     await mockBackend(page); await signIn(page); await page.goto("/settings");
     await page.getByRole("tab", { name: /teams/i }).click();
     await page.getByRole("button", { name: /edit sales a/i }).click();
-    let dialog = page.getByRole("dialog"); await dialog.getByLabel(/^name$/i).fill("Sales North"); await dialog.getByLabel(/manager/i).selectOption({ label: "Sarah Ahmed" });
+    let dialog = page.getByRole("dialog"); await dialog.getByLabel(/^name$/i).fill("Sales North"); await dialog.getByLabel(/manager/i).selectOption({ label: "Mariam Al-Saud" });
     await dialog.getByRole("button", { name: /^save$/i }).click();
     await expect(page.getByText("Sales North")).toBeVisible();
 

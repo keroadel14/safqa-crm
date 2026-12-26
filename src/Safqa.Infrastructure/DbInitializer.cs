@@ -14,7 +14,7 @@ public static class RoleNames
 
 public static class DbInitializer
 {
-    public const string DemoAdmin = "admin@safqa.com", DemoManager = "manager@safqa.com", DemoAhmed = "ahmed@safqa.com", DemoSarah = "sarah@safqa.com";
+    public const string DemoAdmin = "admin@orvex.test", DemoManager = "manager@orvex.test", DemoAhmed = "ahmed@orvex.test", DemoSarah = "sarah@orvex.test";
 
     public static async Task SeedAsync(IServiceProvider sp, bool demo, string? adminPassword = null, string? adminEmail = null, bool allowEnsureCreated = true, CancellationToken ct = default)
     {
@@ -71,10 +71,10 @@ public static class DbInitializer
     {
         var org = Tenant.DefaultOrgId; var now = DateTime.UtcNow;
         var teamId = Guid.NewGuid();
-        await EnsureUser(um, db, DemoAdmin, "Safqa@Admin2026!", "Admin User", UserRole.Admin, null, 100);
-        var manager = await EnsureUser(um, db, DemoManager, "Safqa@Manager2026!", "Mariam Al-Saud", UserRole.Manager, teamId, 20);
-        var ahmed = await EnsureUser(um, db, DemoAhmed, "Safqa@Rep2026!", "Ahmed Khalil", UserRole.Rep, teamId, 10);
-        var sarah = await EnsureUser(um, db, DemoSarah, "Safqa@Rep2026!", "Sarah Mansour", UserRole.Rep, teamId, 10);
+        await EnsureUser(um, db, DemoAdmin, "Orvex@Admin2026!", "Kero Adel", UserRole.Admin, null, 100);
+        var manager = await EnsureUser(um, db, DemoManager, "Orvex@Manager2026!", "Mariam Al-Saud", UserRole.Manager, teamId, 20);
+        var ahmed = await EnsureUser(um, db, DemoAhmed, "Orvex@Rep2026!", "Ahmed Khalil", UserRole.Rep, teamId, 10);
+        var sarah = await EnsureUser(um, db, DemoSarah, "Orvex@Rep2026!", "Sarah Mansour", UserRole.Rep, teamId, 10);
         await db.SaveChangesAsync(ct);
         if (await db.Leads.AnyAsync(ct) || await db.Deals.AnyAsync(ct)) return;      // demo data only once
 

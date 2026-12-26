@@ -39,9 +39,11 @@ In `Development` the API applies the EF migrations, seeds **public demo accounts
 
 | Role | E-mail | Password |
 |---|---|---|
-| Admin | admin@safqa.com | `Safqa@Admin2026!` |
-| Manager | manager@safqa.com | `Safqa@Manager2026!` |
-| Rep | ahmed@safqa.com / sarah@safqa.com | `Safqa@Rep2026!` |
+| Admin | admin@orvex.test | `Orvex@Admin2026!` |
+| Manager | manager@orvex.test | `Orvex@Manager2026!` |
+| Rep | ahmed@orvex.test / sarah@orvex.test | `Orvex@Rep2026!` |
+
+Upgrading from the old `@safqa.com` demo accounts? The demo data is created only once, so reset the local database first: `docker compose down -v && docker compose up -d db`.
 
 Demo seeding is refused outside Development (the API stops at startup). On an empty production database set `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD` for the first administrator.
 
