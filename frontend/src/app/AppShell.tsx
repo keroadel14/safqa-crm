@@ -1,4 +1,4 @@
-import { Activity, Bell, BarChart3, Building2, CalendarDays, ClipboardCheck, Package, ChevronDown, ChevronsLeft, ChevronsRight, FileText, Handshake, LayoutDashboard, Languages, ListChecks, LogOut, Menu, Moon, Plus, Search, Settings, Sun, Contact, Users, type LucideIcon } from "lucide-react";
+import { Activity, Bell, ClipboardCheck, Package, ChevronDown, ChevronsLeft, ChevronsRight, Crown, FileText, Handshake, LayoutDashboard, Languages, ListChecks, LogOut, Menu, Moon, Plus, Search, Settings, Sun, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -14,14 +14,11 @@ import { ShellSwitcher } from "./ShellSwitcher";
 import { useShell } from "./ThemeLangProvider";
 import { Drawer } from "../components/Drawer";
 
-interface Item { to?: string; icon: LucideIcon; key: string; admin?: boolean; manager?: boolean; soon?: boolean }
-// Modules that exist in the product vision but have no backend yet are shown as disabled ("Soon"), never as working links.
+interface Item { to: string; icon: LucideIcon; key: string; admin?: boolean; manager?: boolean }
 const GROUPS: Item[][] = [
   [
     { to: "/dashboard", icon: LayoutDashboard, key: "dashboard" },
     { to: "/leads", icon: Users, key: "leads" },
-    { icon: Contact, key: "contacts", soon: true },
-    { icon: Building2, key: "companies", soon: true },
     { to: "/deals", icon: Handshake, key: "deals" },
     { to: "/quotes", icon: FileText, key: "quotes" },
     { to: "/approvals", icon: ClipboardCheck, key: "approvals", manager: true },
@@ -30,8 +27,6 @@ const GROUPS: Item[][] = [
   [
     { to: "/activities", icon: Activity, key: "activities" },
     { to: "/tasks", icon: ListChecks, key: "tasks" },
-    { icon: CalendarDays, key: "calendar", soon: true },
-    { icon: BarChart3, key: "reports", soon: true },
     { to: "/settings", icon: Settings, key: "settings", admin: true },
   ],
 ];
@@ -43,7 +38,7 @@ export function AppShell() {
   const [menu, setMenu] = useState(false); const { theme, lang, toggleTheme, setLang } = useShell();
   const [palette, setPalette] = useState(false); const [bell, setBell] = useState(false); const [quick, setQuick] = useState(false); const [account, setAccount] = useState(false);
   const visible = (i: Item) => (!i.admin || user?.role === "Admin") && (!i.manager || user?.role !== "Rep");
-  const real = GROUPS.flat().filter(i => i.to && visible(i)) as (Item & { to: string })[];
+  const real = GROUPS.flat().filter(visible);
   const unread = notes.filter(n => !n.read).length;
 
   useEffect(() => {
@@ -72,13 +67,7 @@ export function AppShell() {
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label={t("primaryNav")}>
           {GROUPS.map((g, gi) => (
             <div key={gi} className={cn("space-y-1", gi > 0 && "mt-3 border-t border-slate-200/70 pt-3 dark:border-white/5")}>
-              {g.filter(visible).map(({ to, icon: Icon, key, soon }) => soon || !to ? (
-                <div key={key} aria-disabled="true" title={`${t(key)} · ${t("soon")}`} className="flex h-11 cursor-not-allowed items-center gap-3 rounded-xl px-3 text-slate-400 dark:text-slate-500">
-                  <Icon size={20} className="shrink-0" aria-hidden />
-                  <span className={cn(label, "flex-1")}>{t(key)}</span>
-                  <span className={cn("hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium dark:bg-white/10", !collapsed && "lg:inline")}>{t("soon")}</span>
-                </div>
-              ) : (
+              {g.filter(visible).map(({ to, icon: Icon, key }) => (
                 <NavLink key={key} to={to} className={({ isActive }) => cn("group relative flex h-11 items-center gap-3 rounded-xl px-3 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5", isActive && "bg-brand-soft font-semibold text-navy hover:bg-brand-soft dark:bg-brand/20 dark:text-white dark:hover:bg-brand/20")}>
                   <Icon size={20} className="shrink-0" aria-hidden />
                   <span className={label}>{t(key)}</span>
@@ -88,6 +77,18 @@ export function AppShell() {
             </div>
           ))}
         </nav>
+        {!collapsed && (
+          <div className="mx-3 mb-2 hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-brand/10 via-white to-slate-50 p-3.5 text-center dark:border-white/10 dark:from-brand/15 dark:via-[#0F233D] dark:to-[#0C1A2E] lg:block">
+            <span className="mx-auto mb-1.5 grid h-8 w-8 place-items-center rounded-full bg-brand/15 text-primary dark:text-brand">
+              <Crown size={16} aria-hidden />
+            </span>
+            <p className="text-xs font-semibold text-navy dark:text-white">{lang === "ar" ? "الترقية إلى Pro" : "Upgrade to Pro"}</p>
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{lang === "ar" ? "افتح المزيد من المزايا" : "Unlock more features"}</p>
+            <Link to={user?.role === "Admin" ? "/settings" : "/dashboard"} className="btn-primary mt-2.5 h-8 min-h-0 w-full rounded-lg text-xs">
+              {lang === "ar" ? "ترقية الباقة" : "Upgrade Plan"}
+            </Link>
+          </div>
+        )}
         <button onClick={toggle} className="m-3 hidden h-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5 lg:flex" aria-label={t("toggleSidebar")}>
           {collapsed ? <ChevronsRight size={18} className="rtl:rotate-180" /> : <ChevronsLeft size={18} className="rtl:rotate-180" />}
         </button>
