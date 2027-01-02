@@ -27,9 +27,9 @@ public class ConvertLeadHandler(IAppDbContext db, ICurrentUser user) : IRequestH
         else
         {
             var domain = DomainOf(lead.Email);
-            company = domain is null ? null! :
+                        Company? existingCompany = domain is null ? null :
                 await db.Companies.FirstOrDefaultAsync(x => x.OrganizationId == user.OrganizationId && x.Domain == domain, ct);
-            company ??= db.Companies.Add(new Company
+            company = existingCompany ?? db.Companies.Add(new Company
             {
                 OrganizationId = user.OrganizationId, OwnerId = lead.OwnerId ?? user.UserId,
                 Name = c.Company.Name ?? lead.CompanyName ?? $"{lead.FirstName} {lead.LastName}", Domain = domain
